@@ -1,16 +1,16 @@
 {
 	"id" : "terrarium",
 	"name" : "Terrarium",
-	"description" : "Ce plugin permet de gérer un terrarium ( éclairage, chauffage, humidité et suivi de consommation )",
-	"licence" : "AGPL",
+	"description" : "Ce plugin permet de gérer un terrarium (éclairage, chauffage, humidité et suivi de consommation)",
+	"licence" : "GPL",
 	"author" : "PhilippeJ",
 	"require" : "4.4.5",
 	"category" : "wellness",
 	"hasDependency" : false,
 	"hasOwnDeamon" : true,
 	"maxDependancyInstallTime" : 0,
-    "changelog": "https:\/\/github.com\/PhilippeJ-code\/terrarium\/blob\/master\/docs\/#language#\/changelog.md",
-    "documentation": "https:\/\/github.com\/PhilippeJ-code\/terrarium\/blob\/master\/docs\/#language#\/index.md",
+	"changelog": "https:\/\/github.com\/PhilippeJ-code\/terrarium\/blob\/master\/docs\/#language#\/changelog.md",
+	"documentation": "https:\/\/github.com\/PhilippeJ-code\/terrarium\/blob\/master\/docs\/#language#\/index.md",
 	"language" : ["fr_FR"],
 	"compatibility" : ["rpi","mobile","v4"]
 }

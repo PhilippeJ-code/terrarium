@@ -17,23 +17,17 @@
  */
 
 require_once dirname(__FILE__) . '/../../../core/php/core.inc.php';
+require_once dirname(__FILE__) . '/../core/class/terrarium.class.php';
+
+function terrarium_setup_daemon_cron()
+{
+    terrarium::deamon_start();
+}
 
 // Fonction exécutée automatiquement après l'installation du plugin
-//
-function terrarium_install() 
+function terrarium_install()
 {
-	$cron = cron::byClassAndFunction('terrarium', 'daemon');
-	if (!is_object($cron)) {
-		$cron = new cron();
-		$cron->setClass('terrarium');
-		$cron->setFunction('daemon');
-		$cron->setEnable(1);
-		$cron->setDeamon(1);
-		$cron->setTimeout(1440);
-		$cron->setSchedule('* * * * *');
-		$cron->save();
-	}
-	$cron->start();
+    terrarium_setup_daemon_cron();
 
     if (version_compare(jeedom::version(), '4.4', '<')) {
         event::add('jeedom::alert', array(
@@ -45,22 +39,18 @@ function terrarium_install()
 }
 
 // Fonction exécutée automatiquement après la mise à jour du plugin
-//
-function terrarium_update() 
+function terrarium_update()
 {
-	$cron = cron::byClassAndFunction('terrarium', 'daemon');
-	if (!is_object($cron)) {
-		$cron = new cron();
-		$cron->setClass('terrarium');
-		$cron->setFunction('daemon');
-		$cron->setEnable(1);
-		$cron->setDeamon(1);
-		$cron->setDeamonSleepTime(1);
-		$cron->setSchedule('* * * * *');
-		$cron->setTimeout(1440);
-		$cron->save();
-	}
-	$cron->start();
+    terrarium_setup_daemon_cron();
+
+    // Migration automatique des équipements existants (ex: logicalId humidité -> humidite)
+    foreach (eqLogic::byType('terrarium') as $eqLogic) {
+        try {
+            $eqLogic->save();
+        } catch (Exception $e) {
+            log::add('terrarium', 'warning', $eqLogic->getHumanName() . ' : ' . $e->getMessage());
+        }
+    }
 
     if (version_compare(jeedom::version(), '4.4', '<')) {
         event::add('jeedom::alert', array(
@@ -72,13 +62,10 @@ function terrarium_update()
 }
 
 // Fonction exécutée automatiquement après la suppression du plugin
-//
-function terrarium_remove() 
+function terrarium_remove()
 {
-	$cron = cron::byClassAndFunction('terrarium', 'daemon');
-	if (is_object($cron)) {
-		$cron->remove();
-	}
+    $cron = cron::byClassAndFunction('terrarium', 'daemon');
+    if (is_object($cron)) {
+        $cron->remove();
+    }
 }
-
-?>

@@ -1,120 +1,225 @@
-# Plugin terrarium pour Jeedom
+# Plugin Terrarium pour Jeedom
 
-    Ce plugin permet de domotiser un terrarium.
-      Chauffage, ventilation, éclairage, brumisation et historisation des consommations ( jour, semaine, mois et année ).
+## Présentation
 
-    On pourrait faire la même chose en utilisant des scénarios, le plugin thermostat et le plugin agenda ou autres mais 
-    ça me semblait un bon exercice pour faire connaissane avec la programmation d'un plugin.
+Le plugin **Terrarium** permet de piloter et d’automatiser intégralement un terrarium (ou vivarium) depuis Jeedom :
 
-## 1. Configuration du plugin
+- **Cycle Jour / Nuit** planifiable par expression cron ou automatiquement calé sur le lever et le coucher du soleil ;
+- **Régulation du chauffage** par hystérésis avec apprentissage d’inertie thermique et **ventilation de secours** en cas de surchauffe ;
+- **Gestion de l’éclairage** jour / nuit avec répétition périodique des commandes ;
+- **Régulation de l’humidité** par hystérésis ;
+- **Brumisation programmée** avec durée précise en secondes ;
+- **Verrous manuels** indépendants pour bloquer temporairement l’éclairage, les consignes ou la ventilation ;
+- **Suivi et historisation optimisée des consommations électriques** (jour, semaine, mois, année) ;
+- **Widget dédié** avec thèmes clair et sombre.
 
-    Rien de particulier dans la configuration ce plugin, le cron est indispensable au bon
-    déroulement du plugin, merci de ne pas le désactiver.
+---
 
-## 2. Onglet "Horaire"
+## Prérequis & configuration du plugin
 
-    Cet onglet permet de choisir les dates de "lever et coucher du soleil" dans le terrarium, ce sont les
-    déclencheurs qui permettent de passer en mode "Jour" et en mode "Nuit". La latitude et la longitude doivent être introduits
-    si on désire utiliser les heures de lever et de coucher du soleil. Si la case lever ou coucher du soleil est cochée, 
-    le cron est calculé automatiquement et remplacé dans la configuration. Ce calcul s'effectue à minuit.
+- **Version de Jeedom** : `4.4.5` ou supérieure.
+- **Dépendances** : aucune dépendance externe requise.
+- **Démon interne** : un démon PHP léger gère le chronométrage précis à la seconde des cycles de brumisation. Il démarre automatiquement à l’installation et lors des mises à jour.
+- **Cron** : la tâche planifiée (exécutée chaque minute) est indispensable au fonctionnement du plugin (cycle jour/nuit, calculs solaires, répétitions, brumisation, bascule des consommations).
 
-![Horaire](../images/Horaire.png "Horaire")
+> **Important** : ne désactivez ni le cron ni le démon du plugin dans le moteur de tâches Jeedom.
 
-## 3. Onglet "Consignes"
+---
 
-    Cet onglet permet de choisir les températures mini et maxi de la consigne, ainsi que les actions qui seront effectuées
-    lors du passage en mode jour ou en mode nuit. 
+## Configuration d’un équipement
 
-    La première action à effectuer est évidemment le changement de la consigne de température, on utilisera pour cela la commande 
-    Thermostat du plugin comme sur l'image qui suit.
+Rendez-vous dans **Plugins → Bien-être → Terrarium**, puis cliquez sur **Ajouter** pour créer un terrarium.
 
-     NB Le plugin permet de bloquer les actions de consigne. Si le Gecko reçoit des amis pour la nuit, on peut bloquer la consigne
-     sans que le plugin n'interfère.
+### 1. Onglet « Équipement »
 
-![Consignes](../images/Consignes.png "Consignes")
+Cet onglet regroupe les paramètres généraux de l’équipement :
 
-## 4. Onglet "Chauffage"
+- **Nom de l’équipement**, **Objet parent**, **Catégorie**, **Activer** et **Visible** : paramètres standards Jeedom.
+- **Utiliser le widget du plugin** : activé par défaut. Décochez cette option si vous préférez l’affichage standard des commandes Jeedom.
+- **Thème** : permet de choisir l’apparence du widget dédié (**Blanc (défaut)** ou **Noir**).
 
-    Cet onglet permet de choisir les actions qui seront effectuées lors du démarrage ou de l'arrêt du chauffage. 
-    Pour effectuer le contrôle du chauffage, nous avons besoin de la température intérieure du terrarium, des hysteresis 
-    min/max pour le déclenchement et l'arrêt du chauffage et d'un cron de répétition pour répèter les actions 
-    périodiquement en cas de problème de transmission par exemple.
+---
 
-    En cas de surchauffe ( température >= consigne + hysteresis max * 2 ), on peut enclencher des actions qui permettront 
-    d'enclencher la ventilation du terrarium. Cette ventilation prendra fin quand la température reviendra dans une fourchette 
-    normale.
+### 2. Onglet « Horaire »
 
-    NB Le plugin permet de bloquer les actions de ventilation
+Cet onglet définit le passage automatique entre les modes **Jour** et **Nuit**.
 
-![Chauffage](../images/Chauffage.png "Chauffage")
+- **Latitude** (`-90` à `90`) et **Longitude** (`-180` à `180`) : coordonnées géographiques utilisées si vous activez le suivi solaire.
+- **Au lever du soleil** : lorsqu’elle est cochée, le champ **Cron début du jour** est recalculé automatiquement chaque jour selon l’heure réelle du lever du soleil.
+- **Cron début du jour** : horaire cron déclenchant le passage en mode **Jour** (ex. `0 8 * * *` pour 8h00).
+- **Au coucher du soleil** : lorsqu’elle est cochée, le champ **Cron début de nuit** est recalculé automatiquement chaque jour selon l’heure réelle du coucher du soleil.
+- **Cron début de nuit** : horaire cron déclenchant le passage en mode **Nuit** (ex. `0 21 * * *` pour 21h00).
 
-## 5. Onglet "Eclairage"
+> **Note** : lors de la première initialisation d’un équipement sans statut connu, le plugin applique le mode **Jour** entre 6h00 et 21h59 et le mode **Nuit** en dehors de cette plage, puis exécute immédiatement une évaluation de la température et de l’humidité.
 
-    Cet onglet permet de choisir les actions d'éclairage qui seront effectuées lors du passage en mode jour ou en mode nuit. 
-    Ces actions pourront être répètées périodiquement grâce à un cron de répétition. 
-    
-      NB Le plugin permet de bloquer les actions d'éclairage
+![Configuration de l'onglet Horaire](../images/Horaire.png "Onglet Horaire")
 
-![Eclairage](../images/Eclairage.png "Eclairage")
+---
 
-## 6. Onglet "Humidité"
+### 3. Onglet « Consignes »
 
-    Cet onglet permet de choisir les actions qui seront effectuées lors du démarrage ou de l'arrêt de la gestion de l'humidité. 
-    Pour effectuer le contrôle de l'humidité, nous avons besoin de l'humidité intérieure du terrarium, des hysteresis min/max 
-    et d'un cron de répétition pour répèter les actions périodiquement en cas de problème de transmission par exemple.
+Cet onglet permet de borner les consignes et de définir les actions exécutées lors des transitions **Jour** et **Nuit**.
 
-![Humidite](../images/Humidite.png "Humidite")
+- **Consigne min (°C)** / **Consigne max (°C)** : bornes de la consigne de température (défaut : `20` à `30 °C`).
+- **Consigne humidité min (%)** / **Consigne humidité max (%)** : bornes de la consigne d’humidité (défaut : `0` à `100 %`).
+- **Consignes du jour** : liste des actions exécutées au passage en mode **Jour** (typiquement la commande **Thermostat** et/ou **Thermostat Humidité** de l’équipement pour fixer les consignes diurnes).
+- **Consignes de la nuit** : liste des actions exécutées au passage en mode **Nuit** (consignes nocturnes).
 
-## 7. Onglet "Brumisation"
+> **Astuce** : le **Verrou Consignes** (accessible sur le widget ou par commande) permet de bloquer temporairement ces changements automatiques sans modifier votre configuration.
 
-    Cet onglet permet de choisir les actions qui seront effectuées lors du démarrage ou de l'arrêt de la gestion de la brumisation.
-    Pour effectuer le contrôle de la brumisation, nous avons besoin d'une programmation horaire, des actions à effectuer et d'un
-    temps de brumisation. 
+![Configuration de l'onglet Consignes](../images/Consignes.png "Onglet Consignes")
 
-![Brumisation](../images/Brumisation.png "Brumisation")
+---
 
-## 8. Onglet "Consommation"
+### 4. Onglet « Chauffage »
 
-    Si le chauffage du terrarium est commandé par un matériel qui remonte la consommation en KwH, 
-    on peut utiliser cette information pour historiser les consommations ( jour, semaine, mois et année ) du terrarium.
+Cet onglet pilote la régulation thermique et la ventilation anti-surchauffe.
 
-        NB J'ai pris soin de la base de données de Jeedom en gérant l'historisation de façon à n'avoir qu'une seule donnée 
-        historisée par jour, semaine, mois et année. Ceci explique les commandes consoJour, consoSemaine, consoMois, consoAnnee 
-        qui mémorisent les consommations instantanées et les commandes histoJour, histoSemaine, histoMois et histoAnnee qui 
-        permettent l'historisation "optimisée".
+- **Température terrarium** : commande info (ou expression combinant plusieurs sondes, par exemple une moyenne `(#sonde1# + #sonde2#) / 2`) fournissant la température mesurée.
+- **Hystérésis min (°C)** : écart sous la consigne déclenchant la chauffe (défaut : `0.5 °C`).
+- **Hystérésis max (°C)** : écart au-dessus de la consigne arrêtant la chauffe (défaut : `1 °C`).
+- **Cron répétition** *(optionnel)* : fréquence à laquelle les actions correspondant à l’état courant sont renvoyées (utile pour pallier d’éventuelles pertes de trame radio).
+- **Actions démarrage chauffage** / **Actions arrêt chauffage** : commandes actionnant votre source de chaleur (prise commandée, relais, etc.).
+- **Actions démarrage ventilation** / **Actions arrêt ventilation** : commandes pilotant une ventilation d’extraction ou de brassage en cas de surchauffe.
 
-![Consommation](../images/Consommation.png "Consommation")
+#### Fonctionnement de la régulation thermique
 
-## 9. Et le widget
+- **Chauffage** : le plugin apprend progressivement la vitesse moyenne de montée et de descente en température du terrarium pour anticiper légèrement les déclenchements (tout en bornant cette anticipation à la moitié de l’hystérésis afin d’éviter tout court-cyclage). Les actions ne sont envoyées qu’au changement d’état (puis éventuellement répétées via le cron de répétition).
+- **Ventilation** :
+  - Démarre automatiquement en cas de surchauffe lorsque `Température >= Consigne + 2 × Hystérésis max`.
+  - S’arrête lorsque `Température <= Consigne + Hystérésis max`.
+  - Peut être inhibée à tout moment via le **Verrou Ventilation** (le déverrouillage réévalue immédiatement la température).
 
-    Le plugin a son propre widget, en voici la première version
+![Configuration de l'onglet Chauffage](../images/Chauffage.png "Onglet Chauffage")
 
-![Widget](../images/Widget.png "Widget")
+---
 
-    Dans la première tuile, on retrouve le nom de l'équipement une icone qui permet d'afficher les consommations 
-    instantanées de chauffe.
+### 5. Onglet « Éclairage »
 
-    On peut voir un soleil en haut à droite pour le mode "Jour", une lune pour le mode "Nuit".
-    Une hélice qui permet d'empêcher ou pas la ventilation.
-    Une ampoule barrée ou non qui permet d'empêcher ou pas les changements d'éclairage par le plugin.
-    Un cadenas qui permet d'empêcher ou pas les changements de consigne par le plugin.
+Cet onglet définit les actions d’éclairage exécutées lors du passage en mode **Jour** ou **Nuit**.
 
-    Un pavé sous-titré "Chauffage" qui donne la consigne d'humidité, l'humidité actuelle,
-    une icone "flamme" pour indiquer que la chauffe est active et une icone "ventilateur" pour indiquer
-    que la ventilation est active.
+- **Cron répétition** *(optionnel)* : renvoie périodiquement les actions d’éclairage correspondant au mode actif (**Jour** ou **Nuit**) pour sécuriser la transmission.
+- **Actions du jour** : commandes exécutées à l’allumage diurne (lampes UV, néons, LED, etc.).
+- **Actions de la nuit** : commandes exécutées lors du passage en mode nuit.
 
-    Un pavé sous-titré "Humidité" qui donne la consigne de température, la température actuelle,
-    une icone "nuage" pour indiquer que l'humidification est active.
-    
-    Les consignes sont modifiables au moyen des flêches.
+> **Astuce** : le **Verrou Éclairage** suspend temporairement les changements automatiques d’éclairage (y compris les répétitions) afin de vous laisser la main manuellement.
 
+![Configuration de l'onglet Eclairage](../images/Eclairage.png "Onglet Éclairage")
 
-![WidgetConsos](../images/WidgetConsos.png "WidgetConsos")
+---
 
+### 6. Onglet « Humidité »
 
+Cet onglet pilote la régulation automatique de l’hygrométrie.
 
+- **Humidité terrarium** : commande info (ou expression multi-capteurs) remontant le taux d’humidité mesuré.
+- **Hystérésis min (%)** : écart sous la consigne déclenchant l’humidification (`Humidité <= Consigne - Hystérésis min`, défaut : `1 %`).
+- **Hystérésis max (%)** : écart au-dessus de la consigne arrêtant l’humidification (`Humidité >= Consigne + Hystérésis max`, défaut : `1 %`).
+- **Cron répétition** *(optionnel)* : renvoie périodiquement les actions correspondant à l’état courant.
+- **Actions démarrage humidité** / **Actions arrêt humidité** : commandes de votre humidificateur ou brumisateur régulé.
 
+![Configuration de l'onglet Humidité](../images/Humidite.png "Onglet Humidité")
 
+---
 
+### 7. Onglet « Brumisation »
 
+Cet onglet permet de programmer des cycles de brumisation ponctuels à heure fixe, indépendamment de la régulation d’humidité.
 
+- **Temps de brumisation (sec)** : durée d’activation en secondes (défaut : `15 s`). Mettre `0` désactive le déclenchement.
+- **Déclenchement** : une ou plusieurs expressions cron définissant les horaires de brumisation (ex. `0 9 * * *` et `0 18 * * *`).
+- **Actions brumisation** : commandes exécutées au début du cycle.
+- **Actions fin de brumisation** : commandes exécutées automatiquement à l’issue du temps imparti.
+
+> **Sécurité** : le décompte est assuré à la seconde par le démon interne du plugin. En complément, un filet de sécurité dans le cron coupe automatiquement une brumisation arrivée à échéance en cas d’interruption du démon, ainsi qu’en cas de désactivation ou de suppression de l’équipement.
+
+![Configuration de l'onglet Brumisation](../images/Brumisation.png "Onglet Brumisation")
+
+---
+
+### 8. Onglet « Consommation »
+
+Si vos équipements de terrarium sont branchés sur une prise mesurant la consommation électrique cumulée (en **kWh**), le plugin peut suivre et historiser automatiquement cette consommation.
+
+- **Commande de consommation** : sélectionnez la commande info renvoyant l’index de consommation cumulée (en kWh).
+
+#### Historisation optimisée
+
+Pour préserver la base de données Jeedom et éviter des milliers de points redondants :
+
+- Les commandes **`ConsoJour`**, **`ConsoSemaine`**, **`ConsoMois`** et **`ConsoAnnee`** affichent le cumul en cours (non historisées par défaut).
+- Les commandes **`HistoJour`**, **`HistoSemaine`**, **`HistoMois`** et **`HistoAnnee`** (historisées par défaut) enregistrent **un seul point par période** au moment de la bascule (30 minutes avant minuit afin d’associer la donnée à la bonne journée/semaine/mois/année dans les graphiques Jeedom).
+- Une remise à zéro du compteur matériel est détectée automatiquement sans bloquer le suivi ultérieur.
+
+![Configuration de l'onglet Consommation](../images/Consommation.png "Onglet Consommation")
+
+---
+
+## Widget du plugin
+
+Le plugin dispose d’un widget dédié (commun aux vues **Dashboard** et **Mobile**), disponible en thème clair ou sombre.
+
+### Vue principale
+
+![Widget principal du plugin Terrarium](../images/Widget.png "Widget Terrarium")
+
+1. **Bandeau supérieur** :
+   - **Icône graphique** *(à gauche)* : bascule vers la vue des consommations électriques.
+   - **Nom de l’équipement** *(au centre)* : lien direct vers la page de configuration de l’équipement.
+2. **Bandeau d’état et de verrous** :
+   - **Soleil / Lune** *(à gauche)* : indique le mode actuel (**Mode jour** ou **Mode nuit**) et permet de basculer manuellement de l’un à l’autre d’un clic.
+   - **Ventilateur** *(à droite)* : active ou désactive le **Verrou Ventilation**.
+   - **Ampoule** *(à droite)* : active ou désactive le **Verrou Éclairage**.
+   - **Cadenas** *(à droite)* : active ou désactive le **Verrou Consignes**.
+3. **Tuile « Chauffage »** *(à gauche)* :
+   - Affiche la **température mesurée** en haut à droite (cliquable pour ouvrir l’historique) et la **consigne de température** au centre, réglable par pas de `0,5 °C` avec les flèches **+** / **−**.
+   - En haut à gauche apparaissent l’icône **flamme** lorsque le chauffage est actif et l’icône **ventilateur** lorsque la ventilation est en cours.
+4. **Tuile « Humidité »** *(à droite)* :
+   - Affiche l’**humidité mesurée** en haut à droite (cliquable pour ouvrir l’historique) et la **consigne d’humidité** au centre, réglable par pas de `1 %` avec les flèches **+** / **−**.
+   - En haut à gauche apparaît l’icône **humidité** lorsque l’humidification est active.
+
+### Vue « Consommations »
+
+![Vue Consommations du widget Terrarium](../images/WidgetConsos.png "Widget Consommations")
+
+- Affiche les consommations en cours pour le **Jour**, la **Semaine**, le **Mois** et l’**Année** (en **kWh**).
+- Chaque valeur est cliquable pour ouvrir le graphique d’historique correspondant (`HistoJour`, `HistoSemaine`, `HistoMois`, `HistoAnnee`).
+- La flèche en haut à gauche permet de revenir à la vue principale.
+
+---
+
+## Liste des commandes créées
+
+Toutes les commandes ci-dessous sont créées automatiquement par l’équipement et utilisables dans vos scénarios Jeedom :
+
+| Nom | LogicalId | Type / Sous-type | Unité | Description |
+| :--- | :--- | :--- | :---: | :--- |
+| **Statut** | `status` | Info / Autre | — | Mode courant (`Jour` ou `Nuit`) |
+| **Statut Jour** | `statut_jour` | Action / Défaut | — | Force le passage en mode Jour |
+| **Statut Nuit** | `statut_nuit` | Action / Défaut | — | Force le passage en mode Nuit |
+| **Verrou Eclairage** | `etat_verrou_eclairage` | Info / Binaire | — | État du verrou éclairage (`1` = verrouillé) |
+| **Verrou Eclairage On** | `on_verrou_eclairage` | Action / Défaut | — | Active le verrou éclairage |
+| **Verrou Eclairage Off** | `off_verrou_eclairage` | Action / Défaut | — | Désactive le verrou éclairage |
+| **Verrou Consignes** | `etat_verrou_consignes` | Info / Binaire | — | État du verrou consignes (`1` = verrouillé) |
+| **Verrou Consignes On** | `on_verrou_consignes` | Action / Défaut | — | Active le verrou consignes |
+| **Verrou Consignes Off** | `off_verrou_consignes` | Action / Défaut | — | Désactive le verrou consignes |
+| **Verrou Ventilation** | `etat_verrou_ventile` | Info / Binaire | — | État du verrou ventilation (`1` = verrouillé) |
+| **Verrou Ventilation On** | `on_verrou_ventile` | Action / Défaut | — | Active le verrou ventilation |
+| **Verrou Ventilation Off** | `off_verrou_ventile` | Action / Défaut | — | Désactive le verrou ventilation et réévalue la température |
+| **Mode** | `mode` | Info / Autre | — | État du chauffage (`Chauffe` ou `Stoppé`) |
+| **Mode Humidité** | `mode_hum` | Info / Autre | — | État de l’humidification (`Humidifie` ou `Stoppé`) |
+| **Mode Ventilation** | `mode_ven` | Info / Autre | — | État de la ventilation (`Ventile` ou `Stoppé`) |
+| **Consigne** | `consigne` | Info / Numérique | °C | Consigne de température active |
+| **Thermostat** | `thermostat` | Action / Curseur | °C | Modifie la consigne de température (bornée par min/max) |
+| **Consigne humidité** | `consigne_hum` | Info / Numérique | % | Consigne d’humidité active |
+| **Thermostat Humidité** | `thermostat_hum` | Action / Curseur | % | Modifie la consigne d’humidité (bornée par min/max) |
+| **Température** | `temperature` | Info / Numérique | °C | Température mesurée du terrarium |
+| **Humidité** | `humidite` | Info / Numérique | % | Humidité mesurée du terrarium |
+| **ConsoJour** | `consoJour` | Info / Numérique | kWh | Consommation cumulée du jour en cours |
+| **HistoJour** | `histoJour` | Info / Numérique | kWh | Historique journalier (1 point par jour) |
+| **ConsoSemaine** | `consoSemaine` | Info / Numérique | kWh | Consommation cumulée de la semaine en cours |
+| **HistoSemaine** | `histoSemaine` | Info / Numérique | kWh | Historique hebdomadaire (1 point par semaine) |
+| **ConsoMois** | `consoMois` | Info / Numérique | kWh | Consommation cumulée du mois en cours |
+| **HistoMois** | `histoMois` | Info / Numérique | kWh | Historique mensuel (1 point par mois) |
+| **ConsoAnnee** | `consoAnnee` | Info / Numérique | kWh | Consommation cumulée de l’année en cours |
+| **HistoAnnee** | `histoAnnee` | Info / Numérique | kWh | Historique annuel (1 point par an) |
